@@ -17,6 +17,7 @@ import {
 import { resolveIcon } from './icon.js';
 import { fetchOEmbedPlayer } from './oembed.js';
 import { isSensitive } from './sensitive.js';
+import { skebRetryCookie } from './skeb.js';
 import { cleanupTitle } from './text.js';
 
 export type Page = {
@@ -37,6 +38,7 @@ export async function fetchPage(ctx: ScrapeContext, url: URL): Promise<Page> {
 			'accept-language': ctx.options.lang ?? undefined,
 		},
 		typeFilter: /^(text\/html|application\/xhtml\+xml)/,
+		cookieFor429: skebRetryCookie,
 	});
 
 	return {

@@ -13,6 +13,8 @@ export type FetchRequest = {
 	method: 'GET' | 'HEAD';
 	headers: Record<string, string | undefined>;
 	typeFilter?: RegExp;
+	/** Select the cookies to send on a single immediate retry of a 429 at the current URL. */
+	cookieFor429?: (url: URL, setCookie: string[]) => string | undefined;
 	followRedirects: boolean;
 	/** Connect / socket idle timeout in ms (0 disables) */
 	responseTimeout: number;
@@ -59,9 +61,25 @@ export async function fetchResponse(transport: Transport, req: FetchRequest): Pr
 
 async function fetchFollowingRedirects(transport: Transport, req: FetchRequest, signal: AbortSignal): Promise<FetchResult> {
 	let url = parseHttpUrl(req.url);
+	let retried = false;
 
 	for (let redirects = 0; ; redirects++) {
-		const { res, timeoutError } = await sendRequest(transport, req, url, signal);
+		let response = await sendRequest(transport, req, url, signal);
+		const { statusCode, headers } = response.res;
+
+		if (!retried && req.cookieFor429 && statusCode === 429 && headers['retry-after'] === '0' && headers['set-cookie']) {
+			const cookie = req.cookieFor429(url, headers['set-cookie']);
+
+			if (cookie) {
+				retried = true;
+				response.res.destroy();
+				// Only this send gets the cookie. Any redirect starts again with the original headers.
+				const retry = { ...req, headers: { ...req.headers, cookie } };
+
+				response = await sendRequest(transport, retry, url, signal);
+			}
+		}
+		const { res, timeoutError } = response;
 		const location = res.headers.location;
 
 		if (req.followRedirects && location && REDIRECT_CODES.has(res.statusCode ?? 0)) {
