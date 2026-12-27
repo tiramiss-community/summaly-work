@@ -63,7 +63,8 @@
     "chardet": "^2.2.0",
     "html-entities": "^2.6.0",
     "htmlparser2": "^12.0.0",
-    "ipaddr.js": "^2.5.0"
+    "ipaddr.js": "^2.5.0",
+    "tough-cookie": "^6.1.1"
   },
   "peerDependencies": {
     "fastify": "^5.0.0"
